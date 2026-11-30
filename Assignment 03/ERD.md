@@ -48,9 +48,9 @@ erDiagram
         string comment
     }
 
-    customers ||--|{ orders : places
+    customers ||--o{ orders : places
     orders ||--|{ order_items : contains
-    products ||--|{ order_items : appears_on
+    products ||--o{ order_items : appears_on
     orders ||--o| reviews : receives
 ```
 
@@ -64,6 +64,16 @@ erDiagram
 | `products` | `product_id` | — | — |
 | `reviews` | `review_id` | `order_id` | `orders.order_id` |
 
+## Business rules applied to cardinality
+
+| Rule | Result in this export | Business rule or export fact? | ERD effect |
+|---|---|---|---|
+| A customer may exist before placing any order. | 0 customers with zero orders. | Export fact: signup can precede purchase, so zero orders must be allowed. | `customers ||--o{ orders` |
+| An order must contain at least one item. | 0 orders with zero items. | Business rule: checkout creates line items with the order. | `orders ||--|{ order_items` |
+| An order may have at most one review. | 0 orders with more than one review; maximum is 1. | Business rule: enforce `UNIQUE(order_id)` in `reviews`. | `orders ||--o| reviews` |
+| A product appears at most once per order; use `qty` for multiples. | 0 duplicate `(order_id, product_id)` pairs. | Business rule: enforce `UNIQUE(order_id, product_id)` in `order_items`. | Constraint on `order_items`; cardinality unchanged. |
+| A product may be added to the catalogue before it is ordered. | 0 products with zero items. | Export fact: new unsold products must be allowed. | `products ||--o{ order_items` |
+
 Schema corrections from Step 6: the file is `order_items.csv`, not `orders_items.csv`; its key is `order_item_id`, not `order_item`; the orders FK is `customer_id`, not `customer_order`; the delivery timestamp is `delivered_at`, not `delivery-T`. `zone` is a text attribute in `customers` and `orders` — there is no `zones` table and no FK to one.
 
 ## Cardinality checks (SQLite SQL)
@@ -74,7 +84,7 @@ Row counts: `customers` 3,404; `orders` 6,075; `order_items` 10,071; `products` 
 
 Key checks: duplicate PKs = 0 and null PKs = 0 for all five tables.
 
-### 1. `customers ||--|{ orders`
+### 1. `customers ||--o{ orders`
 
 ```sql
 SELECT COUNT(*) AS orphan_or_null_fk
@@ -91,7 +101,7 @@ LEFT JOIN orders o ON c.customer_id = o.customer_id
 WHERE o.order_id IS NULL;
 ```
 
-Results: `0` orphan/null FK; `1`–`9` orders per customer; `0` customers with zero orders. Every order has exactly one customer, and every customer in this extract has at least one order, so the observed cardinality is **one-or-many** (`|{`). If the business model must allow new customers before their first order, use `o{` instead.
+Results: `0` orphan/null FK; `1`–`9` orders per customer; `0` customers with zero orders. Every order has exactly one customer. All customers in this extract happen to have at least one order, but that is an export fact, not a business rule: a newly signed-up customer may have no orders. The ERD therefore uses **zero-or-many** (`o{`) for customers to orders.
 
 ### 2. `orders ||--|{ order_items`
 
@@ -112,7 +122,7 @@ WHERE i.order_item_id IS NULL;
 
 Results: `0` orphan/null FK; `1`–`4` items per order; `0` orders with zero items. Therefore **one-or-many** (`|{`).
 
-### 3. `products ||--|{ order_items`
+### 3. `products ||--o{ order_items`
 
 ```sql
 SELECT COUNT(*) AS orphan_or_null_fk
@@ -129,7 +139,7 @@ LEFT JOIN order_items i ON p.product_id = i.product_id
 WHERE i.order_item_id IS NULL;
 ```
 
-Results: `0` orphan/null FK; `104`–`1,303` item rows per product; `0` products with zero items. Therefore **one-or-many** (`|{`). If unsold products must be allowed in the model, use `o{`.
+Results: `0` orphan/null FK; `104`–`1,303` item rows per product; `0` products with zero items. All products in this export have been ordered, but a new catalogue item may be unsold, so the ERD uses **zero-or-many** (`o{`).
 
 ### 4. `orders ||--o| reviews`
 
