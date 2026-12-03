@@ -110,3 +110,60 @@
 - **Decision:** leave blank `unit_price` rows unfilled, quarantine for client/source fix; do not use `products.list_price`. After date normalization and a defensible price rule (e.g., latest effective price by order date, validated), fill and compare to `../data/clean/order_items.csv`.
 
 **Comparison:** `../data/clean/order_items.csv` missing; comparison pending.
+
+## Descriptive statistics (clean completed orders)
+
+**Scope:** `Assignment 04/orders.csv` + `Assignment 04/order_items.csv` (6075 orders, 10071 items; 5558 completed).  
+**Net order value** = `SUMIF(items by order_id, qty*unit_price) − discount_amount` (lookup discount by order). Delivery fee excluded (pass-through).
+
+| Metric | Value |
+|---|---:|
+| Count | 5558 |
+| Mean | 65.52686038143237 |
+| Median | 50.00 |
+| Mode (rounded to $) | 42 (count 241) |
+| Std dev (sample) | 41.92206374320166 |
+| Minimum | 14.40 |
+| Maximum | 393.26 |
+| Q1 | 38.16 |
+| Q3 | 84.00 |
+| IQR | 45.84 |
+| Upper outlier fence (Q3+1.5*IQR) | 152.76 |
+
+### Histogram (net order value, $20 bins)
+
+| Bin | Count |
+|---|---:|
+| 0-20 | 374 |
+| 20-40 | 1164 |
+| 40-60 | 1679 |
+| 60-80 | 799 |
+| 80-100 | 617 |
+| 100-120 | 308 |
+| 120-140 | 255 |
+| 140-160 | 130 |
+| 160-180 | 114 |
+| 180-200 | 51 |
+| 200-220 | 28 |
+| 220-240 | 13 |
+| 240-260 | 11 |
+| 260-280 | 7 |
+| 280-300 | 3 |
+| 320-340 | 3 |
+| 340-360 | 1 |
+| 380-400 | 1 |
+
+**Distribution:** Right-skewed (long right tail; mean 65.53 > median 50.00).  
+**Typical order:** **Median ($50.00)** — better represents a typical completed order because mean is pulled upward by high-value orders.
+
+### Outliers (> 152.76)
+
+- Count: **266 orders**.
+- Spot-check (top/near-threshold): 55977 $393.26, 51482 $340.00, 52957 $339.00, 54068 $334.96, 51362 $333.00, 53251 $153.60 (SWEET20 discount applied) — plausible large/bulk orders with normal item lines; no obvious data-entry error in checked rows.
+- **Conclusion:** Outliers are not automatically errors; checked outliers appear to be real large orders.
+
+### Correlation
+
+- **CORREL(units per order, net order value) = 0.6987930042215065** (strong positive).
+- **Interpretation:** Higher unit counts tend to be associated with higher net order value.
+- **Caveat:** Correlation does not imply causation; it does not capture price mix, discounts, nonlinearity, or margin, and can be influenced by outliers.
