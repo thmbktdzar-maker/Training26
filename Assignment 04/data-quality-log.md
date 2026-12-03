@@ -18,3 +18,27 @@
 - `signup_date_std` is a real Excel date (number format `yyyy-mm-dd`), not text.
 - The internal test account is excluded from `clean`; the proof is on the `test-account-evidence` tab (customer_id `9999`, name `TEST ACCOUNT`, email `qa@sweetlayers.test`, blank phone, channel `Internal`). The only row matching is this one.
 - Slashed-date proof: first part >12 = **0**, second part >12 = **402**. If the format were DD/MM/YYYY, the first part would exceed 12 in 402 rows; instead the second part does, so the slashed dates are MM/DD/YYYY.
+## Deduplication decision
+
+- **Email_norm-only candidate duplicates (COUNTIF/group on `email_norm`, nonblank):** 13 pairs in 13 groups.
+- **Email_norm + phone_norm match required:** 0 pairs.
+
+| email_norm | id1 | id2 | name1 | name2 | phone1 | phone2 | zone1 | zone2 | signup1 | signup2 |
+|---|---:|---:|---|---|---|---|---|---|---|---|
+| olivia.garcia59@gmail.com | 1126 | 2969 | Olivia Garcia | Olivia Garcia | 5554759600 | 5558377698 | South | East | 2025-01-30 | 2025-11-27 |
+| bianca.haddad2@gmail.com | 1360 | 1748 | Bianca Haddad | Bianca Haddad | 5556659302 | 5556957750 | South | North | 2025-03-14 | 2025-06-06 |
+| carla.lopez92@icloud.com | 1547 | 3390 | Carla Lopez | Carla Lopez | 5552672133 | 5555046445 | West | North | 2025-04-21 | 2026-02-15 |
+| marco.sato86@outlook.com | 1929 | 3481 | Marco Sato | Marco Sato | 5554837472 | 5554571853 | South | South | 2025-07-02 | 2026-03-01 |
+| priya.sato6@yahoo.com | 2140 | 2722 | Priya Sato | Priya Sato | 5553729146 | 5552729752 | North | North | 2025-08-17 | 2025-11-30 |
+| quinn.lopez37@icloud.com | 2268 | 2656 | Quinn Lopez | Quinn Lopez | 5552877889 | 5554804076 | South | South | 2025-09-10 | 2025-11-18 |
+| sam.rossi77@outlook.com | 2696 | 3084 | Sam Rossi | Sam Rossi | 5557614552 | 5557668246 | South | South | 2025-11-23 | 2026-01-02 |
+| uma.singh92@yahoo.com | 2711 | 3099 | Uma Singh | Uma Singh | 5553105764 | 5557025113 | West | West | 2025-11-28 | 2026-01-05 |
+| carla.evans12@yahoo.com | 2728 | 2922 | Carla Evans | Carla Evans | 5552678768 | 5553685080 | South | South | 2025-11-30 | 2025-12-23 |
+| gabriel.kim26@icloud.com | 3130 | 3906 | Gabriel Kim | Gabriel Kim | 5552745065 | 5552242471 | South | East | 2026-01-09 | 2026-04-22 |
+| diego.moreau63@outlook.com | 3167 | 3652 | Diego Moreau | Diego Moreau | 5556246061 | 5552435732 | East | North | 2026-01-14 | 2026-03-24 |
+| liam.kim40@yahoo.com | 3338 | 4114 | Liam Kim | Liam Kim | 5556422581 | 5556524921 | West | East | 2026-02-07 | 2026-05-20 |
+| marco.rossi23@gmail.com | 3903 | 4097 | Marco Rossi | Marco Rossi | 5557959310 | 5558295382 | East | North | 2026-04-22 | 2026-05-18 |
+
+- **Email-match but phone-mismatch review:** These 13 pairs share normalized email and name, but every pair has different `phone_norm`; several also differ in zone and are separated by weeks/months. They are plausible different people who reused/shared an email, typoed contact info, or represent ambiguous records. They are **not** treated as true duplicates.
+- **Matching rule (defensible):** A true duplicate requires `email_norm` **and** `phone_norm` to match (both nonblank, normalized). Email-only matches are flagged for review but not auto-merged because over-merging distinct customers would corrupt repeat-purchase rates in later labs. Under this rule, **0 true duplicate pairs** were found.
+- **id_map:** `id_map` tab created with columns `duplicate_id, kept_id`; no rows added because no true pairs met the rule. If future evidence confirms a pair, keep the lower `customer_id` and reassign orders from `duplicate_id` to `kept_id`.
