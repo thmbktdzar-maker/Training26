@@ -62,3 +62,51 @@
 **Spot-check (10 deterministic rows, field-by-field against raw):** IDs 1001,1378,1756,2134,2512,2890,3268,3646,4024,4404 — all matched on name/email/phone/channel after normalization.
 
 **Blocking issue:** `../data/clean/customers.csv` is missing from `Training26/data/clean`; cannot verify equality to that file.
+## Order items: qty impossible/implausible + missing unit_price (2026-03 data)
+
+**Source:** `Assignment 04/order_items_raw.csv` (10083 rows), joined to `Assignment 04/orders_raw.csv` (6148) by `order_id`. `../data/clean/order_items.csv` **not found** in workspace, so comparison could not be completed.
+
+### Qty frequency
+
+| qty | count |
+|---:|---:|
+| -2 | 1 |
+| -1 | 1 |
+| 0 | 2 |
+| 1 | 7710 |
+| 2 | 1963 |
+| 3 | 388 |
+| 4 | 14 |
+| 5 | 2 |
+| 100 | 1 |
+| 120 | 1 |
+
+**IQR rule:** n=10083, Q1=1, Q3=1, IQR=0, upper = Q3 + 1.5×IQR = **1**. Any qty > 1 is an IQR outlier; judgment required.
+
+### Impossible (<=0) — exclude pending client confirmation; do not guess
+
+| order_item_id | order_id | product_id | qty | unit_price | decision |
+|---:|---:|---:|---:|---:|---|
+| 364 | 50219 | 201 | 0 | 18.00 | Exclude from qty/revenue metrics; ask client if row should be deleted or qty corrected |
+| 580 | 50362 | 501 | -2 | 4.00 | Exclude; ask client (possible return/cancellation coded wrongly?) |
+| 4996 | 53007 | 201 | 0 | 18.00 | Exclude; ask client |
+| 9970 | 56017 | 105 | -1 | 61.48 | Exclude; ask client (possible return/cancellation coded wrongly?) |
+
+### Implausible/extreme by eye — do not silently correct
+
+| order_item_id | order_id | product_id | qty | unit_price | decision |
+|---:|---:|---:|---:|---:|---|
+| 3234 | 51940 | 501 | 120 | 4.00 | Exclude/quarantine; ask client — extreme likely keying/bulk error, true value unknown |
+| 5619 | 53378 | 502 | 100 | 5.00 | Exclude/quarantine; ask client — extreme likely keying/bulk error |
+
+**Qty 2–5 (2363 rows, IQR outliers but plausible small baskets):** keep as-is for now, flag for client/product review; do not auto-correct because true quantities are unknown. Over-correcting would distort demand.
+
+### Missing unit_price (40 rows) — cannot fill reliably yet
+
+- 40 rows have blank `unit_price`.
+- Intended rule: fill from same product's `unit_price` in same period (pre/post `2026-01-01`), not `products.list_price`.
+- **Blocker 1 — period assignment unreliable:** `orders_raw.csv` `order_ts` has mixed formats (`YYYY-MM-DD`, `MM/DD/YYYY HH:MM`, `DD Mon YYYY...`), so naive string comparison misclassifies periods (e.g., `22 Apr 2025` sorts as post by string; `08 Feb 2026` as pre). Normalize `order_ts` before period split.
+- **Blocker 2 — pivot check fails:** every product has multiple `unit_price` values in both pre and post periods (old/new prices coexist; product 201 pre also has `0.00` x12). Therefore “exactly one unit_price per period” is **not true**; cannot auto-fill blanks without guessing/choosing a rule.
+- **Decision:** leave blank `unit_price` rows unfilled, quarantine for client/source fix; do not use `products.list_price`. After date normalization and a defensible price rule (e.g., latest effective price by order date, validated), fill and compare to `../data/clean/order_items.csv`.
+
+**Comparison:** `../data/clean/order_items.csv` missing; comparison pending.
