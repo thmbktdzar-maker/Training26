@@ -42,3 +42,23 @@
 - **Email-match but phone-mismatch review:** These 13 pairs share normalized email and name, but every pair has different `phone_norm`; several also differ in zone and are separated by weeks/months. They are plausible different people who reused/shared an email, typoed contact info, or represent ambiguous records. They are **not** treated as true duplicates.
 - **Matching rule (defensible):** A true duplicate requires `email_norm` **and** `phone_norm` to match (both nonblank, normalized). Email-only matches are flagged for review but not auto-merged because over-merging distinct customers would corrupt repeat-purchase rates in later labs. Under this rule, **0 true duplicate pairs** were found.
 - **id_map:** `id_map` tab created with columns `duplicate_id, kept_id`; no rows added because no true pairs met the rule. If future evidence confirms a pair, keep the lower `customer_id` and reassign orders from `duplicate_id` to `kept_id`.
+
+## Reconciliation
+
+**Arithmetic:** `raw rows (3429) − test record (1, customer_id 9999/Internal) − true duplicates (24) = 3404 clean rows`.
+
+| Source | Rows |
+|---|---:|
+| `customers_raw.csv` | 3429 |
+| Test record removed (`9999`, `TEST ACCOUNT`, `qa@sweetlayers.test`, `Internal`) | -1 |
+| True duplicates removed (email_norm + phone_norm match, keep lower `customer_id`) | -24 |
+| **Expected clean rows** | **3404** |
+| `Assignment 04/customers.csv` | 3404 |
+| `Assignment 04/customer-cleaning.xlsx` `clean` tab (data rows) | 3428 |
+| `../data/clean/customers.csv` | MISSING (not found in workspace) |
+
+**Reconciliation note:** `customers.csv` matches the arithmetic (3404). The workbook `clean` tab shows 3428 data rows, so it is 24 rows short of the expected clean count; this should be aligned before moving on. The 24 removed true-duplicate IDs are 4405-4428, each matching a lower kept `customer_id` on normalized email+phone. `id_map` tab updated with these 24 mappings.
+
+**Spot-check (10 deterministic rows, field-by-field against raw):** IDs 1001,1378,1756,2134,2512,2890,3268,3646,4024,4404 — all matched on name/email/phone/channel after normalization.
+
+**Blocking issue:** `../data/clean/customers.csv` is missing from `Training26/data/clean`; cannot verify equality to that file.
