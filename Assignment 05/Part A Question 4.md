@@ -1,4 +1,4 @@
-# Part B - GROUP BY & HAVING
+# Part A Question 4 - GROUP BY & HAVING
 
 Completed orders only for zones and product lines; all orders for weekday volume.
 
