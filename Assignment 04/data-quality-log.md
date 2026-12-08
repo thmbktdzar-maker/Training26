@@ -167,3 +167,65 @@
 - **CORREL(units per order, net order value) = 0.6987930042215065** (strong positive).
 - **Interpretation:** Higher unit counts tend to be associated with higher net order value.
 - **Caveat:** Correlation does not imply causation; it does not capture price mix, discounts, nonlinearity, or margin, and can be influenced by outliers.
+
+## AI for the modern Data Analyst (30-row synthetic test)
+
+### 30 raw rows pasted (synthetic, from raw patterns)
+```csv
+customer_id,first_name,last_name,email,phone,zone,signup_date,acquisition_channel
+1001,Dev,Lopez, dev.lopez31@gmail.com ,+1 555-381-9396,N,01/01/2025,Instagram
+1002,Julia,Silva,BIANCA.SINGH50@GMAIL.COM,5557911906,South ,2025-01-01,Word of mouth
+1003,Yusuf,Shah,yusuf.shah33@gmail.com,(555) 807-7613,E.,2025-01-02,Instagram
+1004,Wen,Moreau,wen.moreau34@outlook.com,555-647-7931,North,01/02/2025,Google
+1005,Quinn,Sato,,5555891224,west,2025-01-02,Word of mouth
+1006,Yusuf,Patel,yusuf.patel36@yahoo.com,555-546-6585,Sth,01/03/2025,Google
+1008,Ines,Chen,ines.chen38@yahoo.com,555-287-2604,east,2025-01-03,Facebook
+1010,Sam,Kim,sam.kim40@yahoo.com,+1 555-316-5341,W,2025-01-03,Instagram
+1011,Paula,Evans,paula.evans41@icloud.com,555-656-1729,North ,01/03/2025,Google
+1039,Fatima,Haddad,,555-641-6105,East,2025-01-07,Word of mouth
+1047,Hannah,Rossi,,555-854-2231,North,2025-01-09,Google
+1069,Elena,Ali,elena.ali2@gmail.com,555-855-5325,North ,01/15/2025,Google
+1070,Grace,Johnson,grace.johnson3@icloud.com,(555) 860-4727,W,2025-01-15,Word of mouth
+1075,Bianca,Smith,bianca.smith8@gmail.com,555-407-4933,west,2025-01-17,Instagram
+1079,Noah,Chen,NOAH.CHEN12@YAHOO.COM,555-878-9645,W,2025-01-17,Instagram
+1082,Aisha,Moreau,AISHA.MOREAU15@ICLOUD.COM,555-558-1202,North,2025-01-18,Word of mouth
+1097,Uma,Wilson,uma.wilson30@outlook.com,5556836184, East,2025-01-24,Facebook
+1109,Elena,Novak,elena.novak42@yahoo.com,555-904-3995,East,01/27/2025,Instagram
+1122,Omar,Shah,omar.shah55@icloud.com,555-861-2239,Sth,2025-01-29,Google
+1126,Olivia,Garcia,olivia.garcia59@gmail.com,555-475-9600,South,2025-01-30,Facebook
+1142,Bianca,Costa,bianca.costa75@outlook.com,555-335-2758,north,2025-02-01,Word of mouth
+1168,Omar,Ivanova,omar.ivanova4@icloud.com,555-694-8086,West,2025-02-07,Word of mouth
+1173,Dev,Singh,dev.singh9@yahoo.com,(555) 510-6405,south,2025-02-08,Word of mouth
+1186,Isaac,Davis,isaac.davis22@yahoo.com,555-215-2559,south,2025-02-10,Google
+1209,Kofi,Khan,kofi.khan45@icloud.com,(555) 576-7708,Sth,2025-02-12,Instagram
+1269,Diego,Garcia,diego.garcia8@icloud.com,555-634-5357,E.,2025-02-24,Word of mouth
+1331,Grace,Taylor,grace.taylor70@outlook.com,555-322-9363,E.,2025-03-08,Google
+2969,Olivia,Garcia,olivia.garcia59@gmail.com,555-837-7698,East,2025-11-27,Facebook
+3481,Marco,Sato,marco.sato86@outlook.com,555-457-1853,South,2026-03-01,Word of mouth
+9999,TEST,ACCOUNT,qa@sweetlayers.test,,North,2025-01-02,Internal
+```
+
+### Prompt used
+"Here are 30 raw customer rows (synthetic). (a) Write spreadsheet formulas for Step 3 fixes: normalize email, normalize phone, standardize zone, parse signup_date into a real date. (b) Propose a dedup rule. Explain assumptions."
+
+### (a) Typical AI-proposed formulas (tested against our sheet/raw rules)
+| Field | Typical AI formula | Test result |
+|---|---|---|
+| Email | `=LOWER(TRIM(D2))` | **Works** for case/whitespace; **misses blank-safe handling** (returns blank string but better as explicit blank-preserve). Fixed to `=IF(OR(ISBLANK(raw!D2),TRIM(raw!D2)=""),"",LOWER(TRIM(raw!D2)))`. |
+| Phone | `=SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(E2,"-",""),"(",""),")","")," ","")` then RIGHT 10 | **Partially works**; **misses `+1` / non-digit chars generally** and can leave leading 1 issues. Fixed to digits-only then last 10: `=RIGHT(REGEXREPLACE(raw!E2,"\D",""),10)` (Excel fallback with SUBSTITUTE/IFERROR as in log). |
+| Zone | `=IF(OR(F2="N",F2="North"),"North",IF(OR(F2="S",F2="South"),"South",...))` or simple VLOOKUP on exact names | **Misses variants** seen in data: `Sth`, `E.`, `W` alone (sometimes missed), trailing spaces (`"South "`, `" East"`), mixed case (`west`, `south`, `north`). Fixed with trim+lookup table covering all variants (`N/North /north/Sth/South/south/E./East/east/W/West/west`) via case-insensitive `VLOOKUP(TRIM(...))`. |
+| Date | `=DATE(RIGHT(G2,4),MID(G2,4,2),LEFT(G2,2))` (assumes DD/MM/YYYY) | **Wrong for this data** (parses slashed as DD/MM). Raw proof: slashed dates are **MM/DD/YYYY** (0 rows with first part >12; 402 with second part >12). Fixed to branch: ISO `YYYY-MM-DD` parsed by positions 1-4/6-7/9-10; slashed MM/DD/YYYY parsed by `LEFT/MID/RIGHT` as month/day/year. |
+
+### (b) Typical AI-proposed dedup rule (tested)
+- **AI suggestion (common):** "Deduplicate on normalized email alone; keep first record."
+- **Test:** Email-only (nonblank) gives **13 candidate pairs** in clean data. Requiring **email_norm + phone_norm** gives **0 pairs**. All 13 email-only pairs have different phones (and some different zones/dates) — ambiguous/shared-email cases.
+- **Fix:** Do **not** dedupe on email alone. Rule: true duplicate only when **`email_norm` AND `phone_norm` match** (both nonblank, normalized); keep lower `customer_id`; email-only = review flag. Over-merging would distort repeat-purchase rates.
+
+### Answers (explicit)
+- **Did its zone mapping miss a variant?** Yes — missed `Sth`, `E.`, spaced values (`North ` / ` East`), and case variants unless explicitly listed; needed trim + full lookup.
+- **Did it suggest deduplicating on email alone?** Yes — unsafe here; 13 email-only pairs but 0 when phone also required.
+- **Did it parse the slashed dates as DD/MM?** Yes (common AI default) — wrong; evidence shows slashed dates are MM/DD/YYYY.
+
+### What worked / what I fixed
+- **Worked:** `LOWER(TRIM(email))` direction; last-10-digits phone idea; split ISO vs slashed formats; `COUNTIF/group` for duplicate candidates.
+- **Fixed:** blank-safe email formula; phone normalized by stripping all non-digits then last 10; zone mapped via trimmed case-insensitive lookup covering all real variants; date parsing set to MM/DD/YYYY (proven) + ISO branch; dedup rule tightened to email+phone match with manual review for email-only.
