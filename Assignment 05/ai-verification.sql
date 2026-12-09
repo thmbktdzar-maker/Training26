@@ -1,3 +1,4 @@
+
 -- AI prompt-to-SQL verification queries.
 -- Run from Assignment 06 with: duckdb -no-agent -f ai-verification.sql
 --
